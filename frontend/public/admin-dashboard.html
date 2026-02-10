@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - CampusCare</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+            padding: 1.5rem;
+            border-radius: 16px;
+            color: white;
+        }
+        .stat-card.secondary {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+        .stat-card.tertiary {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+        }
+        .stat-card.quaternary {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 0.5rem 0;
+        }
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid #e2e8f0;
+            flex-wrap: wrap;
+        }
+        .tab {
+            padding: 1rem 1.5rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: #64748b;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+        .tab.active {
+            color: #0284c7;
+            border-bottom-color: #0284c7;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 16px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #64748b;
+        }
+        .btn-success {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+        }
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+        }
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        @media (max-width: 768px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="dashboard-header">
+            <div class="dashboard-title">
+                <h1 data-testid="admin-dashboard-title">Admin Dashboard</h1>
+                <p class="user-info" id="userInfo"></p>
+            </div>
+            <button class="btn-secondary" data-testid="logout-button" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Users</div>
+                <div class="stat-value" id="totalUsers">0</div>
+            </div>
+            <div class="stat-card secondary">
+                <div class="stat-label">Total Students</div>
+                <div class="stat-value" id="totalStudents">0</div>
+            </div>
+            <div class="stat-card tertiary">
+                <div class="stat-label">Total Requests</div>
+                <div class="stat-value" id="totalRequests">0</div>
+            </div>
+            <div class="stat-card quaternary">
+                <div class="stat-label">Active Requests</div>
+                <div class="stat-value" id="activeRequests">0</div>
+            </div>
+        </div>
+
+        <div class="dashboard-content">
+            <div class="card">
+                <div class="tabs">
+                    <button class="tab active" data-testid="users-tab" onclick="switchTab('users')">Users</button>
+                    <button class="tab" data-testid="students-tab" onclick="switchTab('students')">Students</button>
+                    <button class="tab" data-testid="requests-tab" onclick="switchTab('requests')">Requests</button>
+                    <button class="tab" data-testid="logs-tab" onclick="switchTab('logs')">Audit Logs</button>
+                </div>
+
+                <div id="usersTab" class="tab-content active">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                        <h2>User Management</h2>
+                        <button class="btn-success" data-testid="add-user-button" onclick="openUserModal()">Add User</button>
+                    </div>
+                    <div id="usersList"></div>
+                </div>
+
+                <div id="studentsTab" class="tab-content">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                        <h2>Student Management</h2>
+                        <button class="btn-success" data-testid="add-student-button" onclick="openStudentModal()">Add Student</button>
+                    </div>
+                    <div id="studentsList"></div>
+                </div>
+
+                <div id="requestsTab" class="tab-content">
+                    <h2>All Requests</h2>
+                    <div id="requestsList"></div>
+                </div>
+
+                <div id="logsTab" class="tab-content">
+                    <h2>Audit Logs</h2>
+                    <div id="logsList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Modal -->
+    <div id="userModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add User</h2>
+                <button class="modal-close" onclick="closeUserModal()">&times;</button>
+            </div>
+            
+            <div id="userModalError"></div>
+            <div id="userSuccessMessage"></div>
+
+            <form id="userForm" data-testid="add-user-form">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="userId">User ID</label>
+                        <input type="text" id="userId" data-testid="user-id-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="userName">Name</label>
+                        <input type="text" id="userName" data-testid="user-name-input" required>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="userEmail">Email</label>
+                    <input type="email" id="userEmail" data-testid="user-email-input" required>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="userPassword">Password</label>
+                        <input type="password" id="userPassword" data-testid="user-password-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="userRole">Role</label>
+                        <select id="userRole" data-testid="user-role-select" required style="width: 100%; padding: 0.875rem 1rem; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem;">
+                            <option value="">Select Role</option>
+                            <option value="teacher">Teacher</option>
+                            <option value="warden">Warden</option>
+                            <option value="hospital">Hospital</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="userDepartment">Department (Optional)</label>
+                        <input type="text" id="userDepartment" data-testid="user-department-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="userHostel">Hostel (Optional)</label>
+                        <input type="text" id="userHostel" data-testid="user-hostel-input">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary" data-testid="submit-user-button">Create User</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Student Modal -->
+    <div id="studentModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add Student</h2>
+                <button class="modal-close" onclick="closeStudentModal()">&times;</button>
+            </div>
+            
+            <div id="studentModalError"></div>
+            <div id="studentSuccessMessage"></div>
+
+            <form id="studentForm" data-testid="add-student-form">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="studentRegNo">Registration Number</label>
+                        <input type="text" id="studentRegNo" data-testid="student-regno-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="studentName">Name</label>
+                        <input type="text" id="studentName" data-testid="student-name-input" required>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="studentDepartment">Department</label>
+                        <input type="text" id="studentDepartment" data-testid="student-department-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="studentYear">Year</label>
+                        <input type="text" id="studentYear" data-testid="student-year-input" required>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="studentHostel">Hostel</label>
+                        <input type="text" id="studentHostel" data-testid="student-hostel-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="studentRoom">Room Number</label>
+                        <input type="text" id="studentRoom" data-testid="student-room-input" required>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="studentPhone">Phone Number</label>
+                        <input type="text" id="studentPhone" data-testid="student-phone-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="studentEmergency">Emergency Contact</label>
+                        <input type="text" id="studentEmergency" data-testid="student-emergency-input" required>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="studentBlood">Blood Group</label>
+                        <input type="text" id="studentBlood" data-testid="student-blood-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="studentMedical">Medical History</label>
+                        <input type="text" id="studentMedical" data-testid="student-medical-input">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary" data-testid="submit-student-button">Create Student</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+    <script src="admin-script.js"></script>
+</body>
+</html>
