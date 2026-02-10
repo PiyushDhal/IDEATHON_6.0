@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Dashboard - CampusCare</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .btn-success {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 16px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #64748b;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="dashboard-header">
+            <div class="dashboard-title">
+                <h1 data-testid="teacher-dashboard-title">Teacher Dashboard</h1>
+                <p class="user-info" id="userInfo"></p>
+            </div>
+            <button class="btn-secondary" data-testid="logout-button" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="dashboard-content">
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2>Emergency Assistance</h2>
+                    <button class="btn-danger" data-testid="request-ambulance-button" onclick="openRequestModal()">Request Ambulance</button>
+                </div>
+                <p style="color: #64748b;">Click the button above to request immediate medical assistance for a student in your classroom.</p>
+            </div>
+
+            <div class="card">
+                <h2>My Requests</h2>
+                <div id="requestsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Request Modal -->
+    <div id="requestModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Request Ambulance</h2>
+                <button class="modal-close" onclick="closeRequestModal()">&times;</button>
+            </div>
+            
+            <div id="modalError"></div>
+            <div id="successMessage"></div>
+
+            <form id="ambulanceForm" data-testid="ambulance-request-form">
+                <div class="form-group">
+                    <label for="studentRegNo">Student Registration Number</label>
+                    <input type="text" id="studentRegNo" data-testid="student-regno-input" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="studentName">Student Name</label>
+                    <input type="text" id="studentName" data-testid="student-name-input" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label for="classRoom">Class / Room Number</label>
+                    <input type="text" id="classRoom" data-testid="classroom-input" required placeholder="e.g., Room 201, Lab A">
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="emergencyType">Emergency Type</label>
+                        <select id="emergencyType" data-testid="emergency-type-select" required style="width: 100%; padding: 0.875rem 1rem; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem;">
+                            <option value="">Select Type</option>
+                            <option value="Fainting">Fainting</option>
+                            <option value="Injury">Injury</option>
+                            <option value="Fever">Fever</option>
+                            <option value="Breathing Problem">Breathing Problem</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="severity">Severity</label>
+                        <select id="severity" data-testid="severity-select" required style="width: 100%; padding: 0.875rem 1rem; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem;">
+                            <option value="">Select Severity</option>
+                            <option value="Normal">Normal</option>
+                            <option value="Critical">Critical</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="additionalNotes">Additional Notes</label>
+                    <textarea id="additionalNotes" data-testid="additional-notes-input" rows="3" style="width: 100%; padding: 0.875rem 1rem; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem; font-family: 'Inter', sans-serif; resize: vertical;" placeholder="Any additional information..."></textarea>
+                </div>
+
+                <button type="submit" class="btn-danger" data-testid="submit-request-button">Submit Request</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+    <script>
+        // Check authentication
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+        if (!token || user.role !== 'teacher') {
+            window.location.href = 'teacher-login.html';
+        }
+
+        document.getElementById('userInfo').textContent = `Logged in as: ${user.name}`;
+
+        // Auto-fetch student name
+        document.getElementById('studentRegNo').addEventListener('blur', async (e) => {
+            const regNo = e.target.value.trim();
+            if (!regNo) return;
+
+            try {
+                const response = await fetch(`${API_URL}/student/${regNo}`);
+                if (response.ok) {
+                    const student = await response.json();
+                    document.getElementById('studentName').value = student.name;
+                } else {
+                    document.getElementById('studentName').value = '';
+                    alert('Student not found. Please check the registration number.');
+                }
+            } catch (error) {
+                console.error('Error fetching student:', error);
+            }
+        });
+
+        // Submit ambulance request
+        document.getElementById('ambulanceForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const modalError = document.getElementById('modalError');
+            const successMessage = document.getElementById('successMessage');
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            
+            modalError.innerHTML = '';
+            successMessage.innerHTML = '';
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+
+            const formData = {
+                studentRegNo: document.getElementById('studentRegNo').value,
+                classRoom: document.getElementById('classRoom').value,
+                emergencyType: document.getElementById('emergencyType').value,
+                severity: document.getElementById('severity').value,
+                additionalNotes: document.getElementById('additionalNotes').value
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/teacher/ambulance-request`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to submit request');
+                }
+
+                successMessage.innerHTML = `<div class="alert-success">Request submitted successfully! Request ID: ${data.requestId}</div>`;
+                e.target.reset();
+                document.getElementById('studentName').value = '';
+                
+                setTimeout(() => {
+                    closeRequestModal();
+                    loadRequests();
+                }, 2000);
+            } catch (error) {
+                modalError.appendChild(showError(error.message));
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Request';
+            }
+        });
+
+        // Load requests
+        async function loadRequests() {
+            const container = document.getElementById('requestsList');
+            
+            try {
+                const response = await fetch(`${API_URL}/teacher/requests`, {
+                    headers: getAuthHeaders()
+                });
+
+                const requests = await response.json();
+
+                if (requests.length === 0) {
+                    container.innerHTML = '<div class="empty-state">No requests yet</div>';
+                    return;
+                }
+
+                const tableHTML = `
+                    <table data-testid="requests-table">
+                        <thead>
+                            <tr>
+                                <th>Request ID</th>
+                                <th>Student</th>
+                                <th>Location</th>
+                                <th>Emergency</th>
+                                <th>Status</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${requests.map(req => `
+                                <tr data-testid="request-row-${req.requestId}">
+                                    <td>${req.requestId}</td>
+                                    <td>${req.student.name}<br><small>${req.student.registrationNumber}</small></td>
+                                    <td>${req.location.description}</td>
+                                    <td>${req.emergency.type}<br><small>Severity: ${req.emergency.severity}</small></td>
+                                    <td><span class="status-badge status-${req.status.toLowerCase().replace(' ', '-')}">${req.status}</span></td>
+                                    <td>${formatTime(req.createdAt)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+
+                container.innerHTML = tableHTML;
+            } catch (error) {
+                container.innerHTML = '<div class="error-message">Failed to load requests</div>';
+            }
+        }
+
+        function openRequestModal() {
+            document.getElementById('requestModal').classList.add('active');
+        }
+
+        function closeRequestModal() {
+            document.getElementById('requestModal').classList.remove('active');
+            document.getElementById('ambulanceForm').reset();
+            document.getElementById('modalError').innerHTML = '';
+            document.getElementById('successMessage').innerHTML = '';
+        }
+
+        // Initial load
+        loadRequests();
+        
+        // Auto-refresh every 10 seconds
+        setInterval(loadRequests, 10000);
+    </script>
+</body>
+</html>
