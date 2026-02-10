@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Dashboard - CampusCare</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .tab {
+            padding: 1rem 1.5rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: #64748b;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+        .tab.active {
+            color: #0284c7;
+            border-bottom-color: #0284c7;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 16px;
+            max-width: 700px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #64748b;
+        }
+        .patient-details {
+            background: #f8fafc;
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .detail-label {
+            font-weight: 600;
+            color: #475569;
+        }
+        .detail-value {
+            color: #0f172a;
+        }
+        .btn-group {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-primary-sm {
+            background: #0ea5e9;
+            color: white;
+        }
+        .btn-success-sm {
+            background: #10b981;
+            color: white;
+        }
+        .btn-info-sm {
+            background: #8b5cf6;
+            color: white;
+        }
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="dashboard-header">
+            <div class="dashboard-title">
+                <h1 data-testid="hospital-dashboard-title">Hospital Dashboard</h1>
+                <p class="user-info" id="userInfo"></p>
+            </div>
+            <button class="btn-secondary" data-testid="logout-button" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="dashboard-content">
+            <div class="card">
+                <div class="tabs">
+                    <button class="tab active" data-testid="queue-tab" onclick="switchTab('queue')">Patient Queue</button>
+                    <button class="tab" data-testid="history-tab" onclick="switchTab('history')">All Requests</button>
+                </div>
+
+                <div id="queueTab" class="tab-content active">
+                    <div id="queueList"></div>
+                </div>
+
+                <div id="historyTab" class="tab-content">
+                    <div id="historyList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient Details Modal -->
+    <div id="patientModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Patient Details</h2>
+                <button class="modal-close" onclick="closePatientModal()">&times;</button>
+            </div>
+            
+            <div id="modalError"></div>
+            <div id="successMessage"></div>
+
+            <div id="patientDetailsContent"></div>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+    <script>
+        // Check authentication
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+        if (!token || user.role !== 'hospital') {
+            window.location.href = 'hospital-login.html';
+        }
+
+        document.getElementById('userInfo').textContent = `Logged in as: ${user.name}`;
+
+        let currentTab = 'queue';
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            
+            if (tab === 'queue') {
+                document.querySelector('[data-testid="queue-tab"]').classList.add('active');
+                document.getElementById('queueTab').classList.add('active');
+                loadQueue();
+            } else {
+                document.querySelector('[data-testid="history-tab"]').classList.add('active');
+                document.getElementById('historyTab').classList.add('active');
+                loadHistory();
+            }
+        }
+
+        // Load patient queue
+        async function loadQueue() {
+            const container = document.getElementById('queueList');
+            
+            try {
+                const response = await fetch(`${API_URL}/hospital/queue`, {
+                    headers: getAuthHeaders()
+                });
+
+                const requests = await response.json();
+
+                if (requests.length === 0) {
+                    container.innerHTML = '<div class="empty-state">No patients in queue</div>';
+                    return;
+                }
+
+                const tableHTML = `
+                    <table data-testid="queue-table">
+                        <thead>
+                            <tr>
+                                <th>Request ID</th>
+                                <th>Student</th>
+                                <th>Requested By</th>
+                                <th>Location</th>
+                                <th>Emergency</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${requests.map(req => `
+                                <tr data-testid="queue-row-${req.requestId}">
+                                    <td>${req.requestId}</td>
+                                    <td><strong>${req.student.name}</strong><br><small>${req.student.registrationNumber}</small></td>
+                                    <td>${req.requestedBy.name}<br><small>(${req.requestedBy.role})</small></td>
+                                    <td>${req.location.type}<br><small>${req.location.description}</small></td>
+                                    <td>${req.emergency.type}<br><small>Severity: ${req.emergency.severity}</small></td>
+                                    <td><span class="status-badge status-${req.status.toLowerCase().replace(/ /g, '-')}">${req.status}</span></td>
+                                    <td><button class="btn-primary-sm btn-sm" data-testid="view-patient-${req.requestId}" onclick="viewPatient('${req.requestId}')">View</button></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+
+                container.innerHTML = tableHTML;
+            } catch (error) {
+                container.innerHTML = '<div class="error-message">Failed to load queue</div>';
+            }
+        }
+
+        // Load all requests history
+        async function loadHistory() {
+            const container = document.getElementById('historyList');
+            
+            try {
+                const response = await fetch(`${API_URL}/hospital/all-requests`, {
+                    headers: getAuthHeaders()
+                });
+
+                const requests = await response.json();
+
+                if (requests.length === 0) {
+                    container.innerHTML = '<div class="empty-state">No requests found</div>';
+                    return;
+                }
+
+                const tableHTML = `
+                    <table data-testid="history-table">
+                        <thead>
+                            <tr>
+                                <th>Request ID</th>
+                                <th>Student</th>
+                                <th>Emergency</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${requests.map(req => `
+                                <tr>
+                                    <td>${req.requestId}</td>
+                                    <td>${req.student.name}<br><small>${req.student.registrationNumber}</small></td>
+                                    <td>${req.emergency.type}</td>
+                                    <td><span class="status-badge status-${req.status.toLowerCase().replace(/ /g, '-')}">${req.status}</span></td>
+                                    <td>${formatDate(req.createdAt)}</td>
+                                    <td><button class="btn-primary-sm btn-sm" onclick="viewPatient('${req.requestId}')">View</button></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+
+                container.innerHTML = tableHTML;
+            } catch (error) {
+                container.innerHTML = '<div class="error-message">Failed to load history</div>';
+            }
+        }
+
+        // View patient details
+        async function viewPatient(requestId) {
+            const modal = document.getElementById('patientModal');
+            const content = document.getElementById('patientDetailsContent');
+            
+            modal.classList.add('active');
+            content.innerHTML = '<p style="text-align: center;">Loading...</p>';
+
+            try {
+                const response = await fetch(`${API_URL}/hospital/request/${requestId}`, {
+                    headers: getAuthHeaders()
+                });
+
+                const data = await response.json();
+
+                content.innerHTML = `
+                    <div class="patient-details">
+                        <h3 style="margin-bottom: 1rem;">Patient Information</h3>
+                        <div class="detail-row">
+                            <span class="detail-label">Request ID:</span>
+                            <span class="detail-value">${data.requestId}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Student Name:</span>
+                            <span class="detail-value">${data.student.name}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Registration No:</span>
+                            <span class="detail-value">${data.student.registrationNumber}</span>
+                        </div>
+                        ${data.studentDetails ? `
+                        <div class="detail-row">
+                            <span class="detail-label">Phone:</span>
+                            <span class="detail-value">${data.studentDetails.phoneNumber || 'N/A'}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Emergency Contact:</span>
+                            <span class="detail-value">${data.studentDetails.emergencyContact || 'N/A'}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Blood Group:</span>
+                            <span class="detail-value">${data.studentDetails.bloodGroup || 'N/A'}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Medical History:</span>
+                            <span class="detail-value">${data.studentDetails.medicalHistory || 'None'}</span>
+                        </div>
+                        ` : ''}
+                        <div class="detail-row">
+                            <span class="detail-label">Location:</span>
+                            <span class="detail-value">${data.location.description}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Emergency Type:</span>
+                            <span class="detail-value">${data.emergency.type}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Severity:</span>
+                            <span class="detail-value">${data.emergency.severity}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Symptoms:</span>
+                            <span class="detail-value">${data.emergency.symptoms || 'N/A'}</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Current Status:</span>
+                            <span class="detail-value"><span class="status-badge status-${data.status.toLowerCase().replace(/ /g, '-')}">${data.status}</span></span>
+                        </div>
+                    </div>
+
+                    ${data.status !== 'Discharged' && data.status !== 'Cancelled' ? `
+                    <div>
+                        <h3 style="margin-bottom: 1rem;">Update Status</h3>
+                        <form id="statusForm" data-testid="status-update-form">
+                            <div class="form-group">
+                                <label for="status">Status</label>
+                                <select id="status" data-testid="status-select" required style="width: 100%; padding: 0.875rem 1rem; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem;">
+                                    <option value="">Select Status</option>
+                                    <option value="Ambulance Dispatched">Ambulance Dispatched</option>
+                                    <option value="Patient Picked Up">Patient Picked Up</option>
+                                    <option value="Reached Hospital">Reached Hospital</option>
+                                    <option value="Admitted">Admitted</option>
+                                    <option value="Under Treatment">Under Treatment</option>
+                                    <option value="Discharged">Discharged</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="diagnosis">Diagnosis (Optional)</label>
+                                <textarea id="diagnosis" data-testid="diagnosis-input" rows="3" style="width: 100%; padding: 0.875rem 1rem; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem; font-family: 'Inter', sans-serif; resize: vertical;"></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="treatmentDetails">Treatment Details (Optional)</label>
+                                <textarea id="treatmentDetails" data-testid="treatment-input" rows="3" style="width: 100%; padding: 0.875rem 1rem; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem; font-family: 'Inter', sans-serif; resize: vertical;"></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="hospitalNotes">Hospital Notes (Optional)</label>
+                                <textarea id="hospitalNotes" data-testid="notes-input" rows="2" style="width: 100%; padding: 0.875rem 1rem; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 1rem; font-family: 'Inter', sans-serif; resize: vertical;"></textarea>
+                            </div>
+
+                            <input type="hidden" id="requestId" value="${requestId}">
+                            <button type="submit" class="btn-primary" data-testid="update-status-button">Update Status</button>
+                        </form>
+                    </div>
+                    ` : `
+                    <div style="margin-top: 1rem;">
+                        ${data.diagnosis ? `<p><strong>Diagnosis:</strong> ${data.diagnosis}</p>` : ''}
+                        ${data.treatmentDetails ? `<p><strong>Treatment:</strong> ${data.treatmentDetails}</p>` : ''}
+                        ${data.hospitalNotes ? `<p><strong>Notes:</strong> ${data.hospitalNotes}</p>` : ''}
+                        ${data.dischargeTime ? `<p><strong>Discharge Time:</strong> ${formatDate(data.dischargeTime)}</p>` : ''}
+                    </div>
+                    `}
+                `;
+
+                // Attach form handler if form exists
+                const statusForm = document.getElementById('statusForm');
+                if (statusForm) {
+                    statusForm.addEventListener('submit', updateStatus);
+                }
+
+            } catch (error) {
+                content.innerHTML = '<div class="error-message">Failed to load patient details</div>';
+            }
+        }
+
+        // Update patient status
+        async function updateStatus(e) {
+            e.preventDefault();
+            
+            const modalError = document.getElementById('modalError');
+            const successMessage = document.getElementById('successMessage');
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            
+            modalError.innerHTML = '';
+            successMessage.innerHTML = '';
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Updating...';
+
+            const formData = {
+                status: document.getElementById('status').value,
+                diagnosis: document.getElementById('diagnosis').value,
+                treatmentDetails: document.getElementById('treatmentDetails').value,
+                hospitalNotes: document.getElementById('hospitalNotes').value
+            };
+
+            const requestId = document.getElementById('requestId').value;
+
+            try {
+                const response = await fetch(`${API_URL}/hospital/request/${requestId}/status`, {
+                    method: 'PATCH',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to update status');
+                }
+
+                successMessage.innerHTML = '<div class="alert-success">Status updated successfully!</div>';
+                
+                setTimeout(() => {
+                    closePatientModal();
+                    if (currentTab === 'queue') {
+                        loadQueue();
+                    } else {
+                        loadHistory();
+                    }
+                }, 1500);
+            } catch (error) {
+                modalError.appendChild(showError(error.message));
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Update Status';
+            }
+        }
+
+        function closePatientModal() {
+            document.getElementById('patientModal').classList.remove('active');
+            document.getElementById('modalError').innerHTML = '';
+            document.getElementById('successMessage').innerHTML = '';
+        }
+
+        // Initial load
+        loadQueue();
+        
+        // Auto-refresh every 10 seconds
+        setInterval(() => {
+            if (currentTab === 'queue') {
+                loadQueue();
+            }
+        }, 10000);
+    </script>
+</body>
+</html>
