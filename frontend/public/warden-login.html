@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warden Login - CampusCare</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-box">
+            <div class="login-header">
+                <div class="logo-icon">+</div>
+                <h2>CampusCare</h2>
+                <span class="role-badge">Warden Login</span>
+            </div>
+
+            <div id="errorContainer"></div>
+
+            <form id="loginForm" data-testid="warden-login-form">
+                <div class="form-group">
+                    <label for="email">Email / ID</label>
+                    <input type="text" id="email" data-testid="warden-email-input" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" data-testid="warden-password-input" required>
+                </div>
+                <button type="submit" class="btn-primary" data-testid="warden-login-button">Login</button>
+            </form>
+
+            <div class="back-link">
+                <a href="index.html">← Back to Role Selection</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorContainer = document.getElementById('errorContainer');
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            
+            errorContainer.innerHTML = '';
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Logging in...';
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password, role: 'warden' })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Login failed');
+                }
+
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('user', JSON.stringify(data.user));
+                window.location.href = 'warden-dashboard.html';
+            } catch (error) {
+                errorContainer.appendChild(showError(error.message));
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Login';
+            }
+        });
+    </script>
+</body>
+</html>
